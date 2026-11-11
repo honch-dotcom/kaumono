@@ -45,7 +45,8 @@
   .grp h2 { font-size:17px; margin:0; display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
   .grp h2 span { font-size:14px; color:var(--sub); font-weight:700; white-space:nowrap; }
   .grp .sum { font-size:20px; font-weight:800; margin-top:2px; }
-  .grp .btns { grid-template-columns:1fr; }
+  .it .btns { margin-top:8px; }
+  .it .btns a { font-size:15px; padding:10px 4px; }
   .it { border-top:1px solid var(--line); margin-top:10px; padding-top:8px; }
   .it .nm { font-size:15px; font-weight:700; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
   .it .pr { font-size:15px; font-weight:800; }
@@ -161,14 +162,16 @@
       return '<div class="grp' + (allBought ? ' done' : '') + '" data-shop="' + esc(k) + '">' +
         '<h2><b>' + esc(k) + '</b><span>' + (i + 1) + '店目 ・ ' + list.length + '品</span></h2>' +
         '<div class="sum">' + yen(sum) + '</div>' +
-        (m.via ? '<div class="btns"><a class="b1' + (via ? ' done' : '') + '" href="' + esc(m.via) + '" target="_blank" rel="noopener" data-act="via-shop">①この店の前に：' + esc(m.viaName) + '経由</a></div>' : '') +
         list.map(function (it) {
           var b = store('bought_' + it.id) === '1';
+          var v = sstore('via_' + it.id) === '1';
           return '<div class="it' + (b ? ' bought' : '') + '" data-id="' + esc(it.id) + '">' +
             '<div class="nm">' + esc(it.name || it.url) + '</div>' +
             '<div class="pr">' + yen(it.price) + (it.note ? '　<span style="font-weight:400;color:var(--sub)">' + esc(it.note) + '</span>' : '') + '</div>' +
-            '<div class="acts"><a href="' + esc(it.url) + '" target="_blank" rel="noopener" data-act="open-shop">②商品を開く</a>' +
-            '<label><input type="checkbox" data-act="bought2"' + (b ? ' checked' : '') + '>買った</label></div>' +
+            '<div class="btns">' +
+              (m.via ? '<a class="b1' + (v ? ' done' : '') + '" href="' + esc(m.via) + '" target="_blank" rel="noopener" data-act="via-item">①' + esc(m.viaName) + '経由</a>' : '') +
+              '<a class="b2" href="' + esc(it.url) + '" target="_blank" rel="noopener" data-act="open-shop">②商品を開く</a></div>' +
+            '<div class="acts"><span></span><label><input type="checkbox" data-act="bought2"' + (b ? ' checked' : '') + '>買った</label></div>' +
             '<button class="del2" type="button" data-act="del">リストから消す</button>' +
           '</div>';
         }).join('') +
@@ -176,7 +179,7 @@
       '</div>';
     }).join('');
     var head = '<div class="prog">買い終えた店 ' + doneShops + ' / ' + order.length + '店（この端末の印）' +
-      '<small>買い終えた分 ' + (yen(doneYen) || '¥0') + ' ／ 全部 ' + (yen(totalYen) || '¥0') + '。ポイントインカムは「店ごとに1回」通れば、その店の品を続けて買えます。</small></div>';
+      '<small>買い終えた分 ' + (yen(doneYen) || '¥0') + ' ／ 全部 ' + (yen(totalYen) || '¥0') + '。ポイントインカムは<b>注文が終わるたびに①から</b>（同じ店でも、注文を分けるなら毎回）。</small></div>';
     return head + html;
   }
 
@@ -218,9 +221,9 @@
     var act = el.getAttribute('data-act');
     var grp = el.closest('.grp');
     var shop = grp && grp.getAttribute('data-shop');
-    if (act === 'via-shop') { sstore('via_shop_' + shop, '1'); el.classList.add('done'); return; }
+    if (act === 'via-item') { sstore('via_' + id, '1'); el.classList.add('done'); return; }
     if (act === 'open-shop') {
-      if (MALLS.rakuten && MALLS.rakuten.via && sstore('via_shop_' + shop) !== '1' && !confirm('まだこの店の①ポイントインカム経由を押していません。このまま開きますか？')) { ev.preventDefault(); }
+      if (MALLS.rakuten && MALLS.rakuten.via && sstore('via_' + id) !== '1' && !confirm('まだ①ポイントインカム経由を押していません。このまま開きますか？')) { ev.preventDefault(); }
       return;
     }
     if (act === 'bought2') { store('bought_' + id, el.checked ? '1' : null); render(lastItems); return; }
