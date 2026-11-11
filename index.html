@@ -38,6 +38,23 @@
   .badge { display:inline-block; background:#e9ecef; color:var(--ink); border-radius:6px; padding:1px 8px; font-size:13px; font-weight:800; margin-right:6px; }
   .btns.one { grid-template-columns:1fr; }
   .how { font-size:13px; color:var(--sub); margin-top:8px; }
+  .prog { margin:10px 12px 0; padding:10px 12px; background:#e7f5ff; border-radius:10px; font-size:15px; font-weight:700; }
+  .prog small { display:block; font-weight:400; color:var(--sub); font-size:13px; margin-top:2px; }
+  .grp { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; margin:10px 0; }
+  .grp.done { opacity:.5; }
+  .grp h2 { font-size:17px; margin:0; display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  .grp h2 span { font-size:14px; color:var(--sub); font-weight:700; white-space:nowrap; }
+  .grp .sum { font-size:20px; font-weight:800; margin-top:2px; }
+  .grp .btns { grid-template-columns:1fr; }
+  .it { border-top:1px solid var(--line); margin-top:10px; padding-top:8px; }
+  .it .nm { font-size:15px; font-weight:700; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .it .pr { font-size:15px; font-weight:800; }
+  .it .acts { display:grid; grid-template-columns:1fr auto; gap:8px; align-items:center; margin-top:6px; }
+  .it .acts a { display:block; text-align:center; text-decoration:none; color:#fff; background:var(--two); font-weight:800; font-size:15px; padding:10px 6px; border-radius:10px; }
+  .it .acts label { display:flex; align-items:center; gap:6px; font-size:14px; }
+  .it .acts input { width:22px; height:22px; }
+  .it.bought .nm { text-decoration:line-through; color:var(--sub); }
+  .it .del2 { background:none; border:0; color:var(--sub); font-size:12px; text-decoration:underline; padding:4px 0; }
   .setup { margin:40px 16px; padding:16px; background:#fff; border:1px solid var(--line); border-radius:12px; font-size:16px; }
 </style>
 </head>
@@ -98,6 +115,7 @@
     if (!lastItems.length) { box.innerHTML = '<p class="empty">いまは何もありません</p>'; return; }
     var shown = lastItems.filter(function (it) { return filter === 'all' || mallKey(it) === filter; });
     if (!shown.length) { box.innerHTML = '<p class="empty">この店の物はありません</p>'; return; }
+    if (filter === 'rakuten' && groupMode()) { box.innerHTML = renderShops(shown); return; }
     box.innerHTML = shown.map(function (it) {
       var bought = store('bought_' + it.id) === '1';
       var via = sstore('via_' + it.id) === '1';
@@ -125,6 +143,43 @@
     }).join('');
   }
 
+  // 楽天マラソン用（試作 2026-11-11）：同じショップの品を1か所にまとめる。ポイントインカムは ショップごとに1回通れば、その店の分を続けて買える。
+  function groupMode() { return store('group_mode') !== '0'; }
+  function shopKey(it) { return it.store || '(店名なし)'; }
+  function renderShops(items) {
+    var order = [], by = {};
+    items.forEach(function (it) { var k = shopKey(it); if (!by[k]) { by[k] = []; order.push(k); } by[k].push(it); });
+    var m = MALLS.rakuten || { via: '', viaName: '' };
+    var doneShops = 0, doneYen = 0, totalYen = 0;
+    var html = order.map(function (k, i) {
+      var list = by[k];
+      var sum = list.reduce(function (a, it) { return a + (Number(it.price) || 0); }, 0);
+      var allBought = list.every(function (it) { return store('bought_' + it.id) === '1'; });
+      totalYen += sum;
+      if (allBought) { doneShops++; doneYen += sum; }
+      var via = sstore('via_shop_' + k) === '1';
+      return '<div class="grp' + (allBought ? ' done' : '') + '" data-shop="' + esc(k) + '">' +
+        '<h2><b>' + esc(k) + '</b><span>' + (i + 1) + '店目 ・ ' + list.length + '品</span></h2>' +
+        '<div class="sum">' + yen(sum) + '</div>' +
+        (m.via ? '<div class="btns"><a class="b1' + (via ? ' done' : '') + '" href="' + esc(m.via) + '" target="_blank" rel="noopener" data-act="via-shop">①この店の前に：' + esc(m.viaName) + '経由</a></div>' : '') +
+        list.map(function (it) {
+          var b = store('bought_' + it.id) === '1';
+          return '<div class="it' + (b ? ' bought' : '') + '" data-id="' + esc(it.id) + '">' +
+            '<div class="nm">' + esc(it.name || it.url) + '</div>' +
+            '<div class="pr">' + yen(it.price) + (it.note ? '　<span style="font-weight:400;color:var(--sub)">' + esc(it.note) + '</span>' : '') + '</div>' +
+            '<div class="acts"><a href="' + esc(it.url) + '" target="_blank" rel="noopener" data-act="open-shop">②商品を開く</a>' +
+            '<label><input type="checkbox" data-act="bought2"' + (b ? ' checked' : '') + '>買った</label></div>' +
+            '<button class="del2" type="button" data-act="del">リストから消す</button>' +
+          '</div>';
+        }).join('') +
+        '<div class="how">' + esc((MALLS.rakuten || {}).how || '') + '</div>' +
+      '</div>';
+    }).join('');
+    var head = '<div class="prog">買い終えた店 ' + doneShops + ' / ' + order.length + '店（この端末の印）' +
+      '<small>買い終えた分 ' + (yen(doneYen) || '¥0') + ' ／ 全部 ' + (yen(totalYen) || '¥0') + '。ポイントインカムは「店ごとに1回」通れば、その店の品を続けて買えます。</small></div>';
+    return head + html;
+  }
+
   function renderChips() {
     var counts = { all: lastItems.length };
     var order = [];
@@ -133,9 +188,11 @@
     var chips = [['all', 'すべて']].concat(order.map(function (k) { return [k, (MALLS[k] ? MALLS[k].short : k)]; }));
     document.getElementById('chips').innerHTML = chips.map(function (c) {
       return '<button type="button" class="chip' + (filter === c[0] ? ' on' : '') + '" data-mall="' + esc(c[0]) + '">' + esc(c[1]) + ' ' + counts[c[0]] + '</button>';
-    }).join('');
+    }).join('') + (filter === 'rakuten' ? '<button type="button" class="chip' + (groupMode() ? ' on' : '') + '" data-group="1">店ごとにまとめる</button>' : '');
   }
   document.getElementById('chips').addEventListener('click', function (ev) {
+    var g = ev.target.closest('[data-group]');
+    if (g) { store('group_mode', groupMode() ? '0' : '1'); render(lastItems); return; }
     var b = ev.target.closest('[data-mall]');
     if (!b) return;
     filter = b.getAttribute('data-mall');
@@ -156,9 +213,17 @@
   document.getElementById('list').addEventListener('click', function (ev) {
     var el = ev.target.closest('[data-act]');
     if (!el) return;
-    var card = el.closest('.card');
+    var card = el.closest('.card') || el.closest('.it');
     var id = card && card.getAttribute('data-id');
     var act = el.getAttribute('data-act');
+    var grp = el.closest('.grp');
+    var shop = grp && grp.getAttribute('data-shop');
+    if (act === 'via-shop') { sstore('via_shop_' + shop, '1'); el.classList.add('done'); return; }
+    if (act === 'open-shop') {
+      if (MALLS.rakuten && MALLS.rakuten.via && sstore('via_shop_' + shop) !== '1' && !confirm('まだこの店の①ポイントインカム経由を押していません。このまま開きますか？')) { ev.preventDefault(); }
+      return;
+    }
+    if (act === 'bought2') { store('bought_' + id, el.checked ? '1' : null); render(lastItems); return; }
     if (act === 'via') { sstore('via_' + id, '1'); el.classList.add('done'); return; }
     if (act === 'open') {
       if (el.getAttribute('data-needvia') === '1' && sstore('via_' + id) !== '1' && !confirm('まだ①のポイントサイト経由を押していません。このまま開きますか？')) { ev.preventDefault(); }
