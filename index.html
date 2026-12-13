@@ -66,7 +66,8 @@
 </header>
 <div class="howto">
   店ごとに入口が違います。各カードの下の説明のとおりに開いてください。<br>
-  ポイントサイトを通す店は、<b>①を押すと商品のアドレスがコピーされる → 開いた店のタブのアドレス欄に貼り付けて開く</b>（パソコンは Ctrl+L → Ctrl+V → Enter）。この画面には戻らない。同じブラウザのまま買う（アプリに切り替えない）。<b>買うたびに①から</b>。
+  <b>Yahoo</b>：①ニフティ経由 → ②商品を開く。<b>楽天</b>：①を押すと商品のアドレスがコピーされる → 開いた楽天のアドレス欄に貼り付けて開く（この画面には戻らない）。
+  どちらも<b>買うたびに①から</b>。
 </div>
 <div class="chips" id="chips"></div>
 <main id="list"><p class="empty">読み込み中…</p></main>
@@ -79,6 +80,8 @@
   var lastItems = [];
   var filter = store('mall_filter') || 'all';
 
+  // コピー式はポイントインカム（楽天）だけ。行った先でほかのサイトを開くと付かないため。ニフティ（Yahoo）は②で開く（アプリで商品が出る）
+  function copyMode(m) { return !!m.via && m.viaName !== 'ニフティ'; }
   // ①のあとの手順。店ごとに呼び名を変える（2026-12-13：Yahoo＝ニフティでも「楽天」と出ていた）
   function howVia(m) {
     var go = m.viaName === 'ニフティ' ? '「ポイントGET」' : '赤いボタン';
@@ -143,9 +146,14 @@
       var bought = store('bought_' + it.id) === '1';
       var via = sstore('via_' + it.id) === '1';
       var m = mallInfo(it);
-      var buttons = m.via
+      var buttons = copyMode(m)
         ? '<div class="btns one">' +
-            '<a class="b1' + (via ? ' done' : '') + '" href="' + esc(m.via) + '" target="_blank" rel="noopener" data-act="via">①' + esc(m.viaName) + '経由（アドレスをコピー）</a>' +
+            '<a class="b1' + (via ? ' done' : '') + '" href="' + esc(m.via) + '" target="_blank" rel="noopener" data-act="via" data-copy="1">①' + esc(m.viaName) + '経由（アドレスをコピー）</a>' +
+          '</div>'
+        : m.via
+        ? '<div class="btns">' +
+            '<a class="b1' + (via ? ' done' : '') + '" href="' + esc(m.via) + '" target="_blank" rel="noopener" data-act="via">①' + esc(m.viaName) + '経由</a>' +
+            '<a class="b2" href="' + esc(it.url) + '" target="_blank" rel="noopener" data-act="open" data-needvia="1">②商品を開く</a>' +
           '</div>'
         : '<div class="btns one">' +
             '<a class="b2" href="' + esc(it.url) + '" target="_blank" rel="noopener" data-act="open">商品を開く（直接）</a>' +
@@ -156,7 +164,7 @@
         (it.price ? '<div class="price">' + yen(it.price) + '</div>' : '') +
         (it.note ? '<div class="note">' + esc(it.note) + '</div>' : '') +
         buttons +
-        '<div class="how">' + esc(m.via ? howVia(m) : m.how) + '</div>' +
+        '<div class="how">' + esc(copyMode(m) ? howVia(m) : m.how) + '</div>' +
         '<div class="row">' +
           '<label><input type="checkbox" data-act="bought"' + (bought ? ' checked' : '') + '>この端末で買った</label>' +
           '<button class="del" type="button" data-act="del">リストから消す</button>' +
@@ -247,7 +255,7 @@
       return;
     }
     if (act === 'bought2') { store('bought_' + id, el.checked ? '1' : null); render(lastItems); return; }
-    if (act === 'via') { copyUrl(id); sstore('via_' + id, '1'); el.classList.add('done'); return; }
+    if (act === 'via') { if (el.getAttribute('data-copy')) copyUrl(id); sstore('via_' + id, '1'); el.classList.add('done'); return; }
     if (act === 'open') {
       if (el.getAttribute('data-needvia') === '1' && sstore('via_' + id) !== '1' && !confirm('まだ①のポイントサイト経由を押していません。このまま開きますか？')) { ev.preventDefault(); }
       return;
